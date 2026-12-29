@@ -88,8 +88,8 @@ for kind in (Wound, Clamped, Paused, Pulled):
     off = cut(kind(1.25, 0.0125))
     a = max(y for _, _, y, _ in up) - 180
     b = max(y for _, _, y, _ in off) - 150
-    print(f"{kind.__name__:7} 180 ℃ へ{abs(a):5.1f} ℃",
-          f" 電源切れ {b:4.1f} ℃")
+    print(f"{kind.__name__:7} 180 ℃ へ",
+          f"{abs(a):4.1f} ℃  電源切れ {b:4.1f} ℃")
 
 
 def capped(hi):

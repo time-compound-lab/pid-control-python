@@ -14,7 +14,7 @@ for name in "ABCDE":
     log = ask(name)
     y = [v for _, v in log]
     still = y[-1] - y[-100] < 0.02 * (y[-1] - y[0])
-    print(f"{name}  {y[0]:.0f} から {y[-1]:.1f} へ ",
+    print(f"{name}  {y[0]:.1f} から {y[-1]:.1f} へ ",
           "落ち着いた" if still else "動き続けている")
 
 
