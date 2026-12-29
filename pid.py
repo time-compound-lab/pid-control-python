@@ -287,3 +287,12 @@ def amigo(K, T, L):
     ti = (0.4 * L + 0.8 * T) / (L + 0.1 * T) * L
     td = 0.5 * L * T / (0.3 * L + T)
     return standard(kp, ti, td)
+
+
+def fit63(log, du):
+    """AMIGO の読み方。L は接線、T は 63 % の時刻から"""
+    K, _, L = tangent(log, du)
+    y0, y1 = log[0][1], log[-1][1]
+    t63 = next(t for t, y in log
+               if (y - y0) / (y1 - y0) >= 0.632)
+    return K, t63 - L, L

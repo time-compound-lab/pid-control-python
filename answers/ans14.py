@@ -20,8 +20,11 @@ for m in (2, 3, 5):
 
 
 K, T, L = read("A")
+w = amigo(*fit63(ask("A"), 5))
+v = order(K, T, L, 2.25)
 for name, g in (("PI 3 倍", gains["A"]),
-                ("AMIGO", amigo(K, T, L))):
+                ("PI 2.25 倍", v),
+                ("AMIGO", w)):
     m = limit(lambda e: machine("A", e), g, L)
     area = iae(hit("A", g))
     print(f"余裕 {m:.2f} 倍  面積 {area:.0f} ", name)

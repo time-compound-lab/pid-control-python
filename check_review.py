@@ -2,6 +2,7 @@
 
 1 回目（202612291111-5a54）：見張り（Guard）・問 13.2・12.3 節の余裕・14.2 節の戻る早さ・5.3 節の 32 ビット・JIS の名前。
 2 回目（202612300051-5f41）：11.2 節の言い切り・問 5.2 の余裕・9.1 節のばらつき。
+4 回目（202612300304-7956）：9.5 節の、揺れやすい条件の選び方。
 """
 from __future__ import annotations
 
@@ -172,6 +173,8 @@ def loops():
     PID3 = chapter(3)["PID3"]
     calm, wild = (run(Cart(), PID3(4 * k, 2 * k, 4 * k), 1, 60, .001) for k in (1, 1 / 9))
     ok("11.2 節：3.4 節の台車は落ち着き、9 分の 1 のゲインでは育つ", abs(calm[-1][2] - 1) < .001 and grows(wild))
+    # 閉じた輪の式 s³ + 4k s² + 4k s + 2k は、k = 1/8 で純虚数の根を持つ（崖の縁）
+    ok("11.2 節：8 分の 1 のゲインで、ちょうど崖の縁", abs(s ** 3 + (4 * s * s + 4 * s + 2) / 8) < 1e-9 and "8 分の 1 に下げると" in text)
     ok("11.2 節：大きくなって帰れば育つ、と範囲なしに言わない",
        "少しでも大きくなって帰ってくれば" not in text and "この章の輪では、半周期遅れる波が" in text)
 
@@ -194,8 +197,110 @@ def noise():
     ok("9.1 節：乗せていないばらつきを、乗せたと書かない", "ばらつき 0.1 ℃ を乗せて試します" not in head or "noisy(" in code)
 
 
+def conditions():
+    """9.5・14 章：条件ごとに注文し、Kp と Ki のいちばん弱い値を採れば、どの条件でも注文の余裕がほぼ残る。
+    K のいちばん大きい条件だけで注文すると、T の短い条件で余裕が足りなくなる（4 回目の【誤り】）"""
+    s9, s14 = md(9), md(14)
+    ok("9 章：K の大きさだけで、揺れやすい条件を決めない",
+       "$K$ が大きく、$L$ が長い所" not in s9 and "$K$ の大きいほう、$L$ の長いほう" not in s9)
+    ok("14 章：K の大きい所だけで注文させない", "いちばん大きい所で注文するか" not in s14)
+    ok("9・14 章：Kp と Ki の弱い値を採る、と書く", all("いちばん弱い（0 に近い）値を採る" in s for s in (s9, s14)))
+    ok("9.5 節：T が短い所は揺れやすい、と言い切らない（L も短ければ逆になる）", "$T$ が短い所は揺れやすい" not in s9)
+
+    def left(g, K, T, L):   # むだ時間が何倍になると崖か（式で出す。limit の実験より速い）
+        import cmath
+        f = lambda w: (g[0] + g[1] / (1j * w)) * K / (1 + 1j * w * T)
+        lo, hi = 1e-7, 1e3
+        for _ in range(60):
+            mid = (lo * hi) ** .5
+            lo, hi = (mid, hi) if abs(f(mid)) > 1 else (lo, mid)
+        a = cmath.phase(f(lo))
+        return (pi + (a - 2 * pi if a > 0 else a)) / lo / L
+
+    def weak(cs, m):
+        gs = [order(*c, m) for c in cs]
+        return min(g[0] for g in gs), min(g[1] for g in gs), 0
+    two = ((2.2, 200, 20), (2, 60, 20))
+    ok("9.5 節：K の大きい条件だけで注文すると、T の短い条件で余裕が半分に足りない", left(order(*two[0], 3), *two[1]) < 1.5)
+    real = [limit(lambda e: Oven(K=K, T=T, L=L + e, y=20), weak(two, 3), L) for K, T, L in two]
+    ok("9.5 節：弱い値を採れば、実験でも 3 倍残る", min(real) >= 2.95, str(real))
+    rng = random.Random(4)
+    for _ in range(2000):
+        mid = (1, 10 ** rng.uniform(1.3, 3), rng.uniform(5, 60))
+        cs = [tuple(v * 3 ** rng.uniform(-.5, .5) for v in mid) for _ in range(3)]
+        m = rng.choice((2, 3, 5))
+        ok("9.5 節：条件が 3 倍ちがっても、注文の 9 割は残る", min(left(weak(cs, m), *c) for c in cs) >= .9 * m)
+
+
+NEVER, NO_D, READ = r"60 ℃ に届きません|60 ℃ には届きません", r"D を使わない PI", ("**読み取った** むだ時間", "\\text{読み取ったむだ時間}")
+
+
+def calm_words():
+    """読者レビュー（英語版 1 回目 202612300535-8b85）の【誤り】4 件と、同じ種類の傷。戻ったら止まる"""
+    s1, s10, s14 = md(1), md(10), md(14)
+    # 1) Kp = 2 は 60 ℃ をいったん越える（図1-3）。「届かない」と言わない
+    P = chapter(1)["P"]
+    top = max(x[2] for x in run(Oven(), P(2), 60, 1500))
+    ok("1 章：目標を越える線があるのに、届かないと書かない", top <= 60 or not re.search(NEVER, s1), f"最高 {top:.1f} ℃")
+    # 2) SIMC には 2 次遅れの PID の規則もある
+    ok("10.1 節：SIMC を、D の無い規則と言い切らない", not re.search(NO_D, s10))
+    # 3) amigo に渡す数は、論文の読み方（fit63）で読む
+    a = (ROOT / "manuscript/16_appendix_a.md").read_text(encoding="utf-8")
+    ok("amigo に、二点法で読んだ数を渡さない", not re.search(r"amigo\(K, T, L\)\)", a) and "fit63(ask(" in a)
+    for K, T, L in ((2, 100, 20), (.5, 300, 40), (3, 60, 10)):
+        k, t, l = fit63(bump(Oven(K=K, T=T, L=L, y=100), 80 / K + 10, 10 * T), 10)
+        ok(f"fit63：T {T} L {L}", abs(k - K) < .01 and abs(t - T) <= 2 and abs(l - L) <= 1, f"{t} {l}")
+    # Åström・Hägglund（2006）7 章の例 7.1：論文の読み方なら L = 0.075、T = 1.04
+    k, t, l = fit63(bump(Chain([1000, 100, 10, 1], 0), 1, 9000), 1)
+    ok("fit63：論文の例と合う", abs(l - 75) <= 2 and abs(t - 1040) <= 5, f"{t} {l}")
+    c = chapter(14)   # 逆へ動く E には使えない。断りを消さない
+    ok("10.6 節：fit63 を使えない機械の断り", limit(lambda e: c["machine"]("E", e), amigo(*fit63(c["ask"]("E"), 5)), c["read"]("E")[2]) < 1.1 and re.search(r"\(E and B|E と B", s10))
+    # 4) 余裕の分母は、読み取ったむだ時間。本文の式で 2.95 になる
+    m = re.search(r"\(70 \+ ([\d.]+)\) \\div 70 = ([\d.]+)", s14)
+    ok("14.2 節：余裕の分母を断る", m and abs((70 + float(m[1])) / 70 - float(m[2])) < .005)
+    c = chapter(14)
+    got = limit(lambda e: c["machine"]("A", e), c["gains"]["A"], c["read"]("A")[2])
+    ok("14.2 節：A の余裕", m and abs(got - float(m[2])) < .005, f"{got:.3f}")
+    ok("4.4・10.6 節：読み取ったむだ時間で数えると書く", READ[0] in md(4) and READ[1] in s10)
+
+
+def sweep():
+    """総点検（2026-12-30）で、本に無い入力を入れた所"""
+    rng = random.Random(5)
+    for _ in range(300):   # 直列形は、PI と PD の積
+        kp, ti, td, s = rng.uniform(.1, 5), rng.uniform(1, 500), rng.uniform(0, 100), 1j * rng.uniform(.001, 3)
+        a, b, c = series(kp, ti, td)
+        ok("8.2 節：直列形の換算", abs(a + b / s + c * s - kp * (1 + 1 / (ti * s)) * (1 + td * s)) < 1e-8 * abs(a + b / s + c * s))
+    V = chapter(8)["Velocity"]
+    for _ in range(100):   # 速度形は、限りが無ければ位置形と同じ
+        g, r, y = (rng.uniform(.1, 4), rng.uniform(.001, .1), rng.uniform(0, 20)), rng.uniform(-50, 150), rng.uniform(0, 100)
+        a, b = PID(*g), V(*g, u=g[0] * (r - y))
+        for _ in range(50):
+            ok("8.5 節：速度形と位置形が同じ", abs(a(r, y) - b(r, y)) < 1e-7)
+            y = rng.uniform(0, 100)
+    track = chapter(12)["track"]
+    for _ in range(100):   # 軌道は、書いた条件の中なら、必ず着いて速さともつじつまが合う
+        top, acc = rng.uniform(.2, 3), rng.uniform(.5, 5)
+        far = top * top / acc * rng.uniform(1, 6)
+        ps = [track(i * .01, far, top, acc) for i in range(int(100 * (far / top + top / acc)) + 9)]
+        ok("12.2 節：軌道が行き先に着く", abs(ps[-1][0] - far) < 1e-9 and max(p[1] for p in ps) <= top + 1e-9)
+    for _ in range(60):    # 傾きの読み。むだ時間の 2 倍よりずっと長ければ合う
+        R, L = rng.uniform(.001, .1), rng.choice((5, 10, 20, 40))
+        r, l = slope(bump(Tank(R=R, L=L), 5, 5 * L), 5)
+        ok("9.6 節：傾きの読み", abs(r - R) < 1e-6 and abs(l - L) <= 1)
+    for n, good in ((180, True), (300, True), (900, False)):   # 遅れ 1 時間の炉。長く取りすぎると L が短く出る
+        l = slope(bump(Oven(K=2, T=3600, L=60, y=20), 5, n), 5)[1]
+        ok("9.6 節：記録の長さ", (abs(l - 60) < 6) == good, f"{n} 秒 {l:.0f}")
+    p = Chain([80, 30, 15], 10, K=2, room=20, y=120)   # 記録が早く始まると、その分だけむだ時間が延びて読める
+    pre, post = bump(p, 50, 60)[:-1], bump(p, 60, 900)
+    ok("9.2 節：時刻 0 の断り", abs(fit(pre + [(t + 60, y) for t, y in post], 10)[2] - fit(post, 10)[2] - 60) < 2 and "`fit` " in md(9))
+    f = chapter(10)
+    one = [r for (lags, _), r in zip(f["fleet"], f["marks"]["1942" if "1942" in f["marks"] else next(iter(f["marks"]))]) if len(lags) == 1]
+    ok("10.5 節：遅れが 1 段の台は、行き過ぎが 8 % まで減り、全部発散", all(r[3] for r in one) and round(min(r[0] for r in one)) == 8)
+
+
 if __name__ == "__main__":
-    for f in (guard, frozen, same_margin, recovery, outside, same_c, mirror, measure, loops, period_margin, noise):
+    for f in (guard, frozen, same_margin, recovery, outside, same_c, mirror, measure, loops, period_margin, noise, conditions, calm_words, sweep):
         try:
             f()
         except Exception as e:  # 途中で落ちても、残りを見る
