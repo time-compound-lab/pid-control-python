@@ -111,6 +111,33 @@ for name, rows in marks.items():
           f"1.4 倍で {sum(bad)} 台が発散")
 
 
+class Fine(Oven):
+    """計算の刻みを細かくした炉"""
+    h = 0.01
+
+
+def twin(lam, L=20, h=0.01):
+    """毎秒、L 秒前のずれ ÷ lam だけ動く機械"""
+    ys, late = [150.0], round(L / h)
+    for n in range(round(400 / h) - 1):
+        e = 155 - ys[n - late] if n >= late else 0
+        ys.append(ys[n] + e / lam * h)
+    return ys
+
+
+kp, ki, _ = standard(1.31, 100, 0)
+c = PID(kp, ki, dt=0.01)
+c.start(150, 150, 65)
+real = run(Fine(y=150), c, 155, 400, 0.01)
+real = [y for _, _, y, _ in real]
+copy = twin(100 / (2 * kp))
+for t in (30, 60, 90, 150):
+    print(f"{t:3} 秒 炉と PI {real[t * 100]:.2f}",
+          f"一行の機械 {copy[t * 100]:.2f}")
+gap = max(abs(a - b) for a, b in zip(real, copy))
+print(f"違いは、いちばん大きくて {gap:.3f} ℃")
+
+
 for m in (2, 2.5, 3, 4, 5):
     g = order(2, 100, 20, m)
     print(f"注文 {m:<3} 実験",

@@ -46,6 +46,7 @@ def around(plant, g, w):
     """輪を一周した波（複素数）"""
     kp, ki, kd = g
     s = 1j * w
+    # D には、第7章のフィルタも入れる
     d = kd * s / (kd / kp / 8 * s + 1)
     return plant(s) * (kp + ki / s + d)
 

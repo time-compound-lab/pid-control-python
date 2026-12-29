@@ -30,7 +30,8 @@ class Watchful(Guard):
         return u
 
 
-w = Watchful(plain(), lo=5, hi=200, jump=5, rate=10)
+w = Watchful(plain(), lo=5, hi=200, jump=5,
+             rate=10, u=65)
 # 断線
 cut = lambda t: -100 if t >= 300 else 0
 log = run(Oven(y=150), w, 150, 1200, load=cut)
@@ -44,11 +45,11 @@ def frozen(c):
     def sense(y):
         nonlocal t
         t += 1
-        return max(y, 146) if t < 300 else 146
+        return y if t < 300 else 146
     return run(Oven(y=150), c, 150, 4000, sense=sense)
 
 
-g = Guard(plain(), lo=5, hi=200, jump=5, rate=10)
+g = guarded()
 log = frozen(g)
 top = max(y for _, _, y, _ in log)
 print(f"最高 {top:.0f} ℃、見張り {g.trip}")

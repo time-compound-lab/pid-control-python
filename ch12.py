@@ -35,7 +35,8 @@ DT = 0.001
 
 
 def track(t, far=1, top=1, acc=2):
-    """加速 → 一定 → 減速。位置・速さ・加速度を返す"""
+    """加速 → 一定 → 減速。位置・速さ・加速度を返す。
+    far は top * top / acc（ここでは 0.5 m）以上"""
     t1 = top / acc
     # 減速を始める時刻
     t2 = far / top
@@ -93,8 +94,9 @@ def drop(two):
     """電源が弱り、加熱 20 % 分が失われる"""
     p, dt = Heated(), 0.5
     if two:
-        out = PID(*order(0.5, 100, 22, 3), dt=dt)
-        inn = PID(*order(4, 10, 1, 4), dt=dt,
+        out = PID(*order(0.5, 100, 22, 3), dt=dt,
+                  lo=20, hi=420)
+        inn = PID(*order(4, 10, 1, 3), dt=dt,
                   lo=0, hi=100)
         out.start(150, 150, 280)
         inn.start(280, 280, 65)

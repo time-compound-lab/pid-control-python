@@ -20,7 +20,7 @@ float pid_step(Pid *c, float r, float y) {
     float u = want;
     if (u < c->lo) u = c->lo;
     if (u > c->hi) u = c->hi;
-    if (u == want || (want - u) * (r - y) < 0)
+    if (u == want || (want - u) * (i - c->i) < 0)
         c->i = i;
     return u;
 }

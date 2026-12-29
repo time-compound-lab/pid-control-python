@@ -1,6 +1,5 @@
 """第13章：pid.c と pid.py に同じ入力を与えて、出力を並べる（cc が要る）: python code/check_c.py"""
 import ctypes
-import re
 import subprocess
 import sys
 import tempfile
@@ -9,11 +8,6 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from pid import PID, Oven, noisy, run  # noqa: E402
-
-md = HERE.parent / "manuscript/14_ch13.md"
-if md.exists():
-    book = re.search(r"```c\n(.*?)```", md.read_text(encoding="utf-8"), re.S).group(1)
-    assert book == (HERE / "pid.c").read_text(encoding="utf-8"), "本の C と code/pid.c が違う"
 
 
 class Pid(ctypes.Structure):

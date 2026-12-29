@@ -9,11 +9,12 @@ class Guard:
     """PID の外側の見張り。おかしければ safe を出し続ける"""
 
     def __init__(self, pid, lo, hi, jump, rate,
-                 safe=0):
+                 u=0, safe=0):
         self.pid, self.lo, self.hi = pid, lo, hi
         self.jump, self.rate = jump, rate
-        self.safe = safe
-        self.old = self.u = self.trip = None
+        # いま出ている量
+        self.u, self.safe = u, safe
+        self.old = self.trip = None
 
     def check(self, y):
         # NaN も弾く
@@ -26,20 +27,25 @@ class Guard:
             return "跳びすぎ"
         return None
 
+    def reset(self, y):
+        """人が確かめてから呼ぶ。safe の量から始め直す"""
+        self.old = self.trip = None
+        self.pid.start(y, y, self.u)
+
     def __call__(self, r, y):
         self.trip = self.trip or self.check(y)
         if self.trip:
             self.u = self.safe
             return self.safe
-        self.old = y
-        u = self.pid(r, y)
-        # 変わる速さ
-        if self.u is not None:
-            step = min(max(u - self.u, -self.rate),
-                       self.rate)
-            if step != u - self.u:
-                u = self.u + step
-                self.pid.start(r, y, u)
+        self.old, i = y, self.pid.i
+        want = self.pid(r, y)
+        # 1 回に変えてよい量
+        most = self.rate * self.pid.dt
+        u = min(max(want, self.u - most),
+                self.u + most)
+        # 抑えた向きへは、I をためない
+        if (want - u) * (self.pid.i - i) > 0:
+            self.pid.i = i
         self.u = u
         return u
 
@@ -48,6 +54,11 @@ def plain():
     c = PID(*order(2, 100, 20, 3), lo=0, hi=80)
     c.start(150, 150, 65)
     return c
+
+
+def guarded(rate=10):
+    return Guard(plain(), lo=5, hi=200, jump=5,
+                 rate=rate, u=65)
 
 
 def unplug(c):
@@ -61,7 +72,7 @@ def unplug(c):
     return run(Oven(y=150), c, 150, 1500, sense=sense)
 
 
-g = Guard(plain(), lo=5, hi=200, jump=5, rate=10)
+g = guarded()
 for name, c in {"見張りなし": plain(),
                 "見張りあり": g}.items():
     log = unplug(c)
@@ -69,6 +80,14 @@ for name, c in {"見張りなし": plain(),
           f"{max(x[2] for x in log):.0f} ℃、",
           f"最後の加熱 {log[-1][3]:.0f} %")
 print("止めたわけ：", g.trip)
+
+
+for name, c in {"見張りなし": plain(),
+                "1 秒に 10 %": guarded(10),
+                "1 秒に 1 %": guarded(1)}.items():
+    log = run(Oven(y=150), c, 120, 900)
+    print(f"{settle(log):3} 秒、行き過ぎ",
+          f"{over(log):.0f} % ", name)
 
 
 def takeover(ready):

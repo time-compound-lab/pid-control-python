@@ -141,7 +141,7 @@ class PID:
         want = p + i + self.d
         u = min(max(want, self.lo), self.hi)
         # I：上下の限りの外へ押すときは、ためない
-        if u == want or (want - u) * (r - y) < 0:
+        if u == want or (want - u) * (i - self.i) < 0:
             self.i = i
         return u
 

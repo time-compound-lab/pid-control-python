@@ -55,8 +55,22 @@ near("ch06", "通りすぎてから、16 分もたって", 16, (full - next(t fo
 near("ch06", "220 ℃ まで上がり", 220, top(log))
 near("ch06", "初めは毎秒 1.3 ℃ ほど", 1.3, 130 / 100)
 
-# 第7章：D のばらつき
+# 第7章：D のばらつきと、フィルタの代金
+def cliff(tf):
+    """D だけを tf 秒でならした PID で、揺れが育ち始めるむだ時間"""
+    L = 50
+    while True:
+        k = PID(1.2, .02, 12, tf=tf)
+        k.start(60, 60, 20)
+        if grows(run(Oven(L=L, y=60), k, 61, 4000)):
+            return L
+        L += .5
+
+
 near("ch07", "= 3.4\\ \\%", 3.4, math.sqrt(2) * 0.2 * 12, 0.01)
+
+near("ch07", "63 秒から 58.5 秒に縮みました", 58.5, cliff(20), 0.01)
+near("ch07", "63 秒から 58.5 秒に縮みました", 63, cliff(1.25), 0.01)
 
 # 第10章
 c = chapter(10)
@@ -70,6 +84,20 @@ near("ch11", "= 0.23$", 0.23, 1 / c["margins"](c["oven"], zn(2, 100, 20))[3], 0.
 near("ch11", "= 0.63$", 0.63, 1 / c["margins"](c["oven"], simc(2, 100, 20))[3], 0.01)
 w = math.sqrt((16 + math.sqrt(320)) / 32)
 near("ch11", "桁を増やして計算すると 1.295", 1.295, math.atan(4 * w) / w, 0.0005)
+
+# 第12章：外側の上下限（二階建て）
+c = chapter(12)
+
+
+def climb(**kw):
+    p, dt = c["Heated"](), .5
+    out, inn = PID(*order(.5, 100, 22, 3), dt=dt, **kw), PID(*order(4, 10, 1, 3), dt=dt, lo=0, hi=100)
+    out.start(150, 150, 280), inn.start(280, 280, 65)
+    return top(run(p, lambda r, y: inn(out(r, y), p.hot.y), 200, 1500, dt)) - 200
+
+
+near("ch12", "付けないほうは 11 ℃ 行き過ぎました", 11, climb(), 0.05)
+near("ch12", "付けたほうは行き過ぎず", 1, 1 + climb(lo=20, hi=420), 0.01)
 
 # 第13章
 near("ch13", "100 % まで出せれば 220 ℃", 220, top(run(Oven(y=150), lambda r, y: 100, 150, 1500)), 0.001)
